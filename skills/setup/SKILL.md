@@ -25,7 +25,8 @@ profile has a fixed deviceId, and `~/.claude/chrome-lanes.json` says whose it is
 So are two lines beside `profiles`: `"note"`, a sentence of the user's that every session
 reads, and `"paused": true`, with which the mod steps aside in all sessions at once.
 
-1. Read that file if it exists. Keep whatever the user does not ask to change.
+1. Read that file if it exists. Keep whatever the user does not ask to change. If it says
+   `"paused": true`, the next steps cannot work: ask the user whether to resume first.
 2. Call `list_connected_browsers`. If the answer does not contain "The real names", the
    mod is not running here: stop, and tell the user to update Claude Code to 2.1.352 or
    newer and to restart it. Otherwise the rows with NO NAME YET need a name.

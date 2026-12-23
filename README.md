@@ -23,16 +23,16 @@ A worst case, simulated: four sessions on three profiles, all busy at the same t
 | Mod paused | 14 to 24 of 32 |
 | Mod on | 0 of 32 |
 
-These are real Claude Code sessions on Windows, Linux and macOS, with a stand-in for Chrome. You can run it yourself, without an account: `python3 tests/bench.py`.
+These are real Claude Code sessions on Windows, Linux and macOS, with stand-ins for Chrome and for the model. So you can run it yourself without an account: `python3 tests/bench.py`.
 
 In a real Chrome on a Mac, three sessions worked at the same time for about ten minutes: YouTube, Wikipedia, a map, more than 200 clicks and 1,800 typed characters. All of it landed in the right profile.
 
 ## Install
 
-**You need Claude Code 2.1.352 or newer.** Check that first: type `/status` in the desktop app, or run `claude --version` in a terminal. An older version installs the mod too, but then the mod does nothing.
+**You need Claude Code 2.1.352 or newer.** Check that first: type `/status` in the desktop app and read the row **Claude Code**, or run `claude --version` in a terminal. An older version installs the mod too, but then the mod does nothing.
 
 1. **Add the mod.**
-   - Desktop app: click **+** next to the prompt box, then **Plugins** and **Browse plugins** (or **Manage plugins**). Choose **Add marketplace** and enter `alitaabbaloch/chrome-lanes`. Then install **Chrome Lanes** for your user account, so that it works in every project.
+   - Desktop app: click **+** next to the prompt box, then **Add plugins** (or **Plugins**, then **Browse plugins** or **Manage plugins**). Choose **Add marketplace** and enter `alitaabbaloch/chrome-lanes`. Then install **Chrome Lanes** for your user account, so that it works in every project.
    - Terminal: run this in your shell. It installs the mod for the desktop app too.
 
      ```
@@ -71,7 +71,7 @@ This is a workaround. Once Claude Code keeps the profile per session by itself, 
 
 ## Tested with
 
-- A real Chrome on macOS: the desktop app with Claude Code 2.1.355, three sessions on three profiles.
+- A real Chrome on macOS: the desktop app with Claude Code 2.1.355, three sessions on three profiles. That was the version right before this release. The automated tests cover what changed since then.
 - Windows, Linux and macOS: the unit tests and the simulation above run [on GitHub](https://github.com/alitaabbaloch/chrome-lanes/actions) for each change, with the stable and the latest Claude Code.
 - Not tested yet with a real Chrome: Windows, Linux, Claude Code in a terminal, and the VS Code panel. If you try it there, please [tell me how it went](https://github.com/alitaabbaloch/chrome-lanes/issues).
 
@@ -88,7 +88,7 @@ Pause it: tell Claude "Pause Chrome Lanes", or put the line `"paused": true,` in
 
 Keep your own list where this example has `[]`. To go on, take the line out again.
 
-Remove it: in the desktop app under **+**, **Plugins**, **Manage plugins**. In a terminal with `claude plugin uninstall chrome-lanes@chrome-lanes`. Then restart Claude and delete `chrome-lanes.json`.
+Remove it: in the desktop app under **+**, **Plugins**, **Manage plugins**, or under **Customize** in the sidebar. In a terminal with `claude plugin uninstall chrome-lanes@chrome-lanes`. Then restart Claude and delete `chrome-lanes.json`.
 
 ## What it does on your computer
 
