@@ -190,6 +190,7 @@ def run(home, port, is_paused):
 
 
 def main():
+    sys.stdout.reconfigure(encoding='utf-8')  # Windows' own cannot print a check mark
     home = os.path.realpath(tempfile.mkdtemp(prefix='chrome-lanes-'))
     os.makedirs(os.path.join(home, '.claude'))
     with open(os.path.join(home, 'mcp.json'), 'w', encoding='utf-8') as f:
