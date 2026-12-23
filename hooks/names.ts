@@ -41,7 +41,8 @@ const plain = (s: string): string =>
 export function parseRegistry(json: string): Registry {
   let raw: unknown
   try {
-    raw = JSON.parse(json)
+    // Some Windows editors begin a file with an invisible mark.
+    raw = JSON.parse(json.replace(/^\uFEFF/, ''))
   } catch {
     return { profiles: [], note: '', isPaused: false, problem: 'it is not valid JSON' }
   }
@@ -72,7 +73,9 @@ export function findProfile(registry: Registry, asked: unknown): Found | undefin
     return { name: `unnamed ${id.slice(0, 8)}`, deviceId: id, use: '', isUnnamed: true }
   }
   const want = plain(id)
-  if (want === '') return undefined
+  // The app's own "Browser 2" is a position: never take it for a "Profile 2".
+  const isPosition = /^(the)?(chrome)?browser\d+$/.test(id.replace(/[^\p{L}\p{N}]+/gu, ''))
+  if (want === '' || isPosition) return undefined
   const hits = registry.profiles.filter(p =>
     [p.name, ...p.aliases, p.deviceId.slice(0, 8)].some(n => plain(n) === want),
   )
@@ -94,10 +97,10 @@ export function listProfiles(registry: Registry, connected?: string[]): string {
   for (const id of connected ?? []) {
     if (isKnown(id)) continue
     rows.push(
-      `- NO NAME YET: ${id}. Ask the user what this Chrome profile is called, ` +
-        `then add it to ${FILE} (the skill chrome-lanes:setup shows how). If an ` +
-        `extension was reinstalled, a profile that is not connected now may be the ` +
-        `same one under a new deviceId.`,
+      `- NO NAME YET: ${id}. The skill chrome-lanes:setup finds out with the user ` +
+        'which Chrome profile this is, and saves its name. If an extension was ' +
+        'reinstalled, a profile that is not connected now may be the same one under a ' +
+        'new deviceId.',
     )
   }
   if (registry.problem) {

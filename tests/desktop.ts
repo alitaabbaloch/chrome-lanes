@@ -17,8 +17,9 @@ type Options = {
   mode?: string
   /** The names file; null when there is none yet. */
   file?: string | null
-  /** No /bin/sleep and no HOME, as on Windows. */
   isWindows?: boolean
+  /** The one program this computer can wait with, if not the usual one. */
+  waitsWith?: string
   connected?: string[]
   preSendMs?: () => number
   runMs?: (e: Record<string, unknown>) => number
@@ -60,7 +61,13 @@ export function desktop(on: On, o: Options = {}) {
     kept.set(e.key, { value, version: version + 1 })
     return { value: { isSet: true, version: version + 1 } } as never
   })
-  mock.env(on, o.isWindows ? { USERPROFILE: '/windows/me' } : { HOME: '/Users/me' })
+  // On Windows a HOME of another program's is not where Claude Code keeps its files.
+  mock.env(
+    on,
+    o.isWindows
+      ? { SystemRoot: 'C:\\Windows', USERPROFILE: '/windows/me', HOME: '/other' }
+      : { HOME: '/Users/me' },
+  )
   const seen = {
     active: undefined as string | undefined,
     picks: [] as string[],
@@ -87,8 +94,9 @@ export function desktop(on: On, o: Options = {}) {
   })
   on('process.run', async (_, e) => {
     const [program, first, count] = e.argv
-    const isPing = program === 'ping'
-    if (o.canWait?.() === false || isPing !== (o.isWindows === true)) {
+    const isPing = o.isWindows === true
+    const usual = isPing ? 'C:\\Windows\\System32\\PING.EXE' : '/bin/sleep'
+    if (o.canWait?.() === false || program !== (o.waitsWith ?? usual)) {
       throw new Error(`could not start ${program}`)
     }
     await clock.sleep(isPing ? (Number(count) - 1) * 1000 : Number(first) * 1000)

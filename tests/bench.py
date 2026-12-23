@@ -4,6 +4,8 @@
 This script plays the model and the desktop app's Chrome server, which has ONE active
 profile for all sessions. So it needs no account, no Chrome and nothing from the network.
 Claude Code itself is the real one, with this mod installed the way a user does it.
+Both ways run at the same time, each in a home folder of its own. That takes about a
+minute and a half.
 
     python3 tests/bench.py                          uses the `claude` on your PATH
     CLAUDE=/path/to/claude python3 tests/bench.py   uses another one
@@ -30,7 +32,7 @@ NAMES = {'profiles': [{'name': 'Work', 'deviceId': WORK, 'aliases': ['Acme']},
 # who, the name it asks for, the profile behind it. Two sessions share one profile.
 SESSIONS = [('a', 'the Work Chrome', WORK), ('b', 'personal', PERSONAL), ('c', 'Client', CLIENT), ('d', 'Acme', WORK)]
 ROUNDS = 8
-LONG = 15  # seconds of one long action: longer than a mod may wait on a timer
+LONG = 60  # seconds of one long action: longer than Claude Code lets a mod wait on a timer (40)
 LIMIT = 240
 
 
@@ -95,7 +97,7 @@ class Model(BaseHTTPRequestHandler):
         who = re.search(r'SESSION (\w)', json.dumps(asked.get('messages', [])[:3]))
         if who and asked.get('tools'):
             turns = [m for m in asked['messages'] if m['role'] == 'assistant' and 'tool_use' in json.dumps(m['content'])]
-            Model.said[who[1]] = json.dumps([m['content'] for m in asked['messages'] if m['role'] == 'user'][1:])
+            self.said[who[1]] = json.dumps([m['content'] for m in asked['messages'] if m['role'] == 'user'][1:])
             todo = steps(*next(s for s in SESSIONS if s[0] == who[1]))
             if len(turns) < len(todo):
                 tool, args = todo[len(turns)]
@@ -172,48 +174,52 @@ def session(who, home, port, chrome, result):
     timer.cancel()
 
 
-def run(home, port, is_paused):
+def run(is_paused, out):
     """All sessions at once. Paused, the mod steps aside: Claude Code as it is without it."""
+    home = os.path.realpath(tempfile.mkdtemp(prefix='chrome-lanes-'))
+    os.makedirs(os.path.join(home, '.claude'))
+    with open(os.path.join(home, 'mcp.json'), 'w', encoding='utf-8') as f:
+        json.dump({'mcpServers': {SERVER: {'type': 'sdk', 'name': SERVER}}}, f)
     with open(os.path.join(home, '.claude', 'chrome-lanes.json'), 'w', encoding='utf-8') as f:
         json.dump({**NAMES, 'paused': is_paused}, f)
+    done = subprocess.run([CLAUDE, 'plugin', 'install', 'chrome-lanes', '--marketplace', REPO], capture_output=True, text=True, encoding='utf-8', env=environment(home), cwd=home)
+    if done.returncode != 0:
+        out[is_paused] = {'text': 'The install failed: ' + done.stdout + done.stderr, 'home': home}
+        return
+    model = type('ThisModel', (Model,), {'said': {}})
+    web = ThreadingHTTPServer(('127.0.0.1', 0), model)
+    threading.Thread(target=web.serve_forever, daemon=True).start()
     chrome, result, began = Chrome(), {}, time.time()
-    Model.said = {}
-    threads = [threading.Thread(target=session, args=(who, home, port, chrome, result)) for who, _, _ in SESSIONS]
+    threads = [threading.Thread(target=session, args=(who, home, web.server_address[1], chrome, result)) for who, _, _ in SESSIONS]
     [t.start() for t in threads]
     [t.join() for t in threads]
     wrong = [a for a in chrome.actions if a['to'] != a['want']]
     mine = {who: sorted((a for a in chrome.actions if a['who'] == who), key=lambda a: a['began']) for who, _, _ in SESSIONS}
     pause = max((b['began'] - a['ended'] for m in mine.values() for a, b in zip(m, m[1:])), default=0)
-    print(f"{'WITHOUT the mod' if is_paused else 'WITH the mod':16} {len(chrome.actions):3} actions, {len(wrong):2} in the wrong profile | "
-          f'{chrome.picks} changes of profile, longest wait {pause:.0f} s, {time.time() - began:.0f} s in all')
-    return chrome.actions, wrong, result
+    text = (f"{'Mod paused' if is_paused else 'Mod on':10} {len(chrome.actions):3} actions, {len(wrong):2} in the wrong profile | "
+            f'{chrome.picks} changes of profile, longest wait {pause:.0f} s, {time.time() - began:.0f} s in all')
+    out[is_paused] = {'text': text, 'home': home, 'sent': len(chrome.actions), 'wrong': len(wrong), 'ended': result, 'said': model.said}
 
 
 def main():
-    sys.stdout.reconfigure(encoding='utf-8')  # Windows' own cannot print a check mark
-    home = os.path.realpath(tempfile.mkdtemp(prefix='chrome-lanes-'))
-    os.makedirs(os.path.join(home, '.claude'))
-    with open(os.path.join(home, 'mcp.json'), 'w', encoding='utf-8') as f:
-        json.dump({'mcpServers': {SERVER: {'type': 'sdk', 'name': SERVER}}}, f)
-    print(subprocess.run([CLAUDE, '--version'], capture_output=True, text=True, env=environment(home)).stdout.strip(), 'on', sys.platform)
-    done = subprocess.run([CLAUDE, 'plugin', 'install', 'chrome-lanes', '--marketplace', REPO], capture_output=True, text=True, encoding='utf-8', env=environment(home), cwd=home)
-    print(done.stdout.strip() or done.stderr.strip())
-    if done.returncode != 0:
-        sys.exit('The install failed.')
-    web = ThreadingHTTPServer(('127.0.0.1', 0), Model)
-    threading.Thread(target=web.serve_forever, daemon=True).start()
-    port, want = web.server_address[1], len(SESSIONS) * ROUNDS
-    _, wrong_before, _ = run(home, port, True)
-    actions, wrong, result = run(home, port, False)
-    is_good = len(actions) == want and not wrong and len(wrong_before) > 0 and set(result.values()) == {'success'}
+    sys.stdout.reconfigure(encoding='utf-8')  # Windows' own cannot print every character
+    version = subprocess.run([CLAUDE, '--version'], capture_output=True, text=True, env=environment(tempfile.gettempdir())).stdout.strip()
+    print(version, 'on', sys.platform, flush=True)
+    out = {}
+    ways = [threading.Thread(target=run, args=(is_paused, out)) for is_paused in (True, False)]
+    [w.start() for w in ways]
+    [w.join() for w in ways]
+    paused, on = out[True], out[False]
+    print(paused['text'], on['text'], sep='\n')
+    is_good = (on.get('sent') == len(SESSIONS) * ROUNDS and on['wrong'] == 0 and paused.get('wrong', 0) > 0
+               and set(on['ended'].values()) == {'success'})
     if not is_good:
-        print('sessions ended with:', result, '| look into', home)
-        for who, text in sorted(Model.said.items()):
+        print('sessions ended with:', on.get('ended'), '| look into', on['home'])
+        for who, text in sorted(on.get('said', {}).items()):
             print(f'--- {who} was told:', text[:3000])
-    print('PASSED' if is_good else 'FAILED')
-    sys.stdout.flush()
-    if is_good:
-        shutil.rmtree(home, ignore_errors=True)
+    print('PASSED' if is_good else 'FAILED', flush=True)
+    for way in (paused, on) if is_good else ():
+        shutil.rmtree(way['home'], ignore_errors=True)
     os._exit(0 if is_good else 1)
 
 

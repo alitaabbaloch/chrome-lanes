@@ -93,7 +93,7 @@ test('a page check that fails refuses; it does not let the call through', async 
   await settle([call($, 'select_browser', { deviceId: PERSONAL })])
   reads = 0
   const [r] = await settle([call($, 'computer', { action: 'key', tabId: 1 })])
-  expect(r.deny ?? r.text).toMatch(/chrome-lanes failed/)
+  expect(r.deny ?? r.text).toMatch(/chrome-lanes failed: .*boom/)
   expect(seen.sent.length).toBe(0)
 })
 

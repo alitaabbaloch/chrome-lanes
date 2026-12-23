@@ -101,6 +101,18 @@ test('a session that died while holding the turn frees it by itself', { timeoutM
   expect(clock.now()).toBeGreaterThan(1_050_000)
 })
 
+test('what a wrong clock left behind blocks nobody', async ($, on) => {
+  const { seen, settle, clock } = desktop(on, {
+    store: { turns: { held: [{ id: 'old', device: WORK, until: 90_000_000 }], waiting: [
+      { id: 'old2', device: WORK, since: 1, seen: 90_000_000 } ] } },
+  })
+  const t0 = clock.now()
+  await settle([call($, 'select_browser', { deviceId: PERSONAL })])
+  await settle([call($, 'computer', { action: 'key', tabId: 1, tool_use_id: 'x' })])
+  expect(seen.sent.map(s => s.to)).toEqual([PERSONAL])
+  expect(clock.now() - t0).toBeLessThan(10_000)
+})
+
 test('after ten minutes in the queue nothing is done, and Claude reads why', { timeoutMs: 60_000 }, async ($, on) => {
   const { clock, seen, settle } = desktop(on, {
     runMs: e => (e.agentId === 'a' ? 620_000 : 500),

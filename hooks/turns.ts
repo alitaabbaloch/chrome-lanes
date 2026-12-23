@@ -10,6 +10,8 @@ export type Waiter = { id: string; device: string; since: number; seen: number }
 export type Turns = { held: Turn[]; waiting: Waiter[] }
 
 export const WAITER_GONE_MS = 8_000
+/** No turn is given for this long, so one that says so was written by a wrong clock. */
+export const TOO_LONG_MS = 60_000
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null
@@ -23,9 +25,12 @@ export function cleanTurns(stored: unknown, now: number): Turns {
   const held = list('held') as unknown as Turn[]
   const waiting = list('waiting') as unknown as Waiter[]
   return {
-    held: held.filter(t => typeof t.device === 'string' && t.until > now),
+    held: held.filter(
+      t =>
+        typeof t.device === 'string' && t.until > now && t.until <= now + TOO_LONG_MS,
+    ),
     waiting: waiting.filter(
-      w => typeof w.device === 'string' && now - w.seen < WAITER_GONE_MS,
+      w => typeof w.device === 'string' && Math.abs(now - w.seen) < WAITER_GONE_MS,
     ),
   }
 }

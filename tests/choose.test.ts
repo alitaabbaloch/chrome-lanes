@@ -73,6 +73,18 @@ test('a position, an empty name or a name two profiles share picks nothing', asy
   expect(seen.picks.length).toBe(0)
 })
 
+test('the "Browser 2" of the app is never taken for a "Profile 2"', async ($, on) => {
+  const file = JSON.stringify({ profiles: [{ name: 'Profile 2', deviceId: WORK }] })
+  const { seen, settle } = desktop(on, { file })
+  for (const deviceId of ['Browser 2', 'the browser 2', 'Chrome Browser #2']) {
+    const [r] = await settle([call($, 'select_browser', { deviceId })])
+    expect(r.deny ?? r.text).toMatch(/No single Chrome profile is called/)
+  }
+  const [r] = await settle([call($, 'select_browser', { deviceId: 'profile 2' })])
+  expect(r.deny ?? r.text).toContain(`repeat this call with deviceId "${WORK}"`)
+  expect(seen.tries).toBe(0)
+})
+
 test('a pick says how long it lasts and what the profile is for', async ($, on) => {
   const { settle } = desktop(on)
   const [r] = await settle([run($, 'select_browser', { deviceId: PERSONAL })])
@@ -103,6 +115,13 @@ test('a broken names file still takes deviceIds', async ($, on) => {
   const [r] = await settle([run($, 'select_browser', { deviceId: PERSONAL })])
   expect(seen.active).toBe(PERSONAL)
   expect((r.context ?? []).join(' ')).toMatch(/no name yet/)
+})
+
+test('a names file saved by a Windows editor is read too', async ($, on) => {
+  const file = '\uFEFF' + JSON.stringify({ profiles: [{ name: 'Work', deviceId: WORK }] })
+  const { settle } = desktop(on, { file })
+  const [r] = await settle([call($, 'select_browser', { deviceId: 'work' })])
+  expect(r.deny ?? r.text).toContain(`repeat this call with deviceId "${WORK}"`)
 })
 
 test('a subagent may use another profile without moving the main session', async ($, on) => {

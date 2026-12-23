@@ -70,37 +70,44 @@ type Call = { tool: string; tool_use_id?: string; agentId?: string } & Record<
   unknown
 >
 
-const reason = (err: unknown): string =>
-  err instanceof Error ? err.message : String(err)
-
-/** A wait that does not use up the hook's own time, as a timer would. */
-async function pause($: EngineInterface, seconds: number): Promise<void> {
-  try {
-    await $.process.run(['/bin/sleep', String(seconds)])
-  } catch {
-    if (!(await pauseOnWindows($, seconds))) {
-      await $.clock.sleep(seconds * 1_000).catch(() => {})
-    }
-  }
+/** Why something failed: an Error, or what Claude Code says about a failed hook. */
+const reason = (err: unknown): string => {
+  const { message, kind } = (err ?? {}) as { message?: string; kind?: string }
+  return message ?? (kind === 'timeout' ? 'it took too long' : String(err))
 }
 
+/** The folder of Windows itself; undefined on any other system. */
+const windowsFolder = ($: EngineInterface) => $.env.get('SystemRoot')
+
 /**
- * Windows has no /bin/sleep, so there the computer pings itself: each ping after the
- * first takes a second. False when that did not work, or for less than a tenth.
+ * A wait that does not use up the hook's own time, as a timer would. Not every Linux
+ * has /bin/sleep. Windows has no sleep: there the computer pings itself, and each ping
+ * after the first takes a second. By its full path, as Windows would otherwise look for
+ * the program in the project's folder first.
  */
-async function pauseOnWindows($: EngineInterface, seconds: number): Promise<boolean> {
-  if (seconds < 0.1) return false
-  const count = String(1 + Math.ceil(seconds))
-  try {
-    return (await $.process.run(['ping', '-n', count, '127.0.0.1'])).exitCode === 0
-  } catch {
-    return false
+async function pause($: EngineInterface, seconds: number): Promise<void> {
+  const windows = await windowsFolder($)
+  const pings = String(1 + Math.ceil(seconds))
+  const ways = windows
+    ? [[`${windows}\\System32\\PING.EXE`, '-n', pings, '127.0.0.1']]
+    : [['/bin/sleep', String(seconds)], ['sleep', String(seconds)]]
+  // A ping takes too long for a moment.
+  const isLongEnough = !windows || seconds >= 0.1
+  for (const way of isLongEnough ? ways : []) {
+    try {
+      if ((await $.process.run(way)).exitCode === 0) return
+    } catch {
+      // This computer does not have it.
+    }
   }
+  await $.clock.sleep(seconds * 1_000).catch(() => {})
 }
 
 async function readRegistry($: EngineInterface): Promise<Registry> {
   try {
-    const home = (await $.env.get('HOME')) ?? (await $.env.get('USERPROFILE'))
+    const windows = await windowsFolder($)
+    const home = windows ? await $.env.get('USERPROFILE') : await $.env.get('HOME')
+    if (!home) throw new Error('no home folder')
     return parseRegistry(await $.fs.read(`${home}${FILE.slice(1)}`))
   } catch {
     return { profiles: [], note: '', isPaused: false, problem: 'it is missing' }
@@ -297,8 +304,9 @@ async function activate(
   }
   return (
     `The Chrome profile "${pin.name}" could not be made active, so nothing was done. ` +
-    'Is that profile open in Chrome, with the Claude extension on? Do not use ' +
-    `another profile in its place: ask the user. The app said: ${said}`
+    'Is that profile open in Chrome, with the Claude extension on? If its extension was ' +
+    'reinstalled or its deviceId changed, pick it again by name. Do not use another ' +
+    `profile in its place: ask the user. The app said: ${said}`
   )
 }
 
@@ -331,7 +339,7 @@ const pickNote = (picked: Found): string =>
   'another. Tab ids of another profile are not valid in this one.' +
   (picked.use ? ` Use this profile for: ${picked.use}` : '') +
   (picked.isUnnamed
-    ? ` It has no name yet: ask the user what to call it and add it to ${FILE}.`
+    ? ' It has no name yet: the skill chrome-lanes:setup gives it one.'
     : '')
 
 /** What a session reads about Chrome from its first message on. */
