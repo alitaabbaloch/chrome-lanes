@@ -1,0 +1,16 @@
+{
+  "name": "chrome-lanes",
+  "displayName": "Chrome Lanes",
+  "version": "0.1.0",
+  "description": "Several Claude sessions, several Chrome profiles: each session keeps its own. Stops sessions from pulling Claude in Chrome away from each other, and lets you pick a profile by name.",
+  "author": {
+    "name": "alitaabbaloch",
+    "url": "https://github.com/alitaabbaloch"
+  },
+  "homepage": "https://github.com/alitaabbaloch/chrome-lanes",
+  "repository": "https://github.com/alitaabbaloch/chrome-lanes",
+  "license": "MIT",
+  "keywords": ["chrome", "claude-in-chrome", "browser", "profiles", "sessions"],
+  "engines": { "claude-code": ">=2.1.352" },
+  "types": "./types/index.d.ts"
+}

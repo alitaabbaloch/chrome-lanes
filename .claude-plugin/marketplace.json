@@ -1,0 +1,12 @@
+{
+  "name": "chrome-lanes",
+  "description": "Keeps each Claude session in its own Chrome profile.",
+  "owner": { "name": "alitaabbaloch" },
+  "plugins": [
+    {
+      "name": "chrome-lanes",
+      "source": "./",
+      "description": "Several Claude sessions, several Chrome profiles: each session keeps its own."
+    }
+  ]
+}
