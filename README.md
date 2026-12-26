@@ -4,6 +4,8 @@ Several Claude sessions, several Chrome profiles. Each session stays in its own 
 
 A mod (plugin) for [Claude Code](https://code.claude.com/docs/en/overview), for people who use Claude in Chrome with more than one Chrome profile.
 
+https://github.com/user-attachments/assets/f9572f9e-5ed8-40cd-a9dc-6b632f1cc65a
+
 ## The problem
 
 All sessions of the Claude desktop app share one connection to Chrome, and that connection has one active profile. When a session picks another profile, every other session moves with it, in the middle of its work and without a warning. A click meant for your work account can land in your private one. ([#88057](https://github.com/anthropics/claude-code/issues/88057), [#15193](https://github.com/anthropics/claude-code/issues/15193))
